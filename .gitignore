@@ -1,0 +1,39 @@
+# Dependencies
+/vendor/
+
+# Composer
+composer.lock
+
+# PHP CS Fixer
+.php-cs-fixer.cache
+
+# PHPStan
+.phpstan.cache/
+
+# PHPUnit
+.phpunit.cache/
+/coverage/
+/.phpunit.result.cache
+
+# IDEs
+/.idea/
+/.vscode/
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+
+# Build artefacts
+/build/
+/dist/
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Internal planning docs
+DOCUMENTATION.md
+PLAN.md
