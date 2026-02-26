@@ -6,6 +6,7 @@ namespace GladeHq\PhpCoerce\Tests\Unit\Coercers;
 
 use GladeHq\PhpCoerce\Coercers\DateTimeCoercer;
 use GladeHq\PhpCoerce\Configuration;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -161,5 +162,44 @@ final class DateTimeCoercerTest extends TestCase
         Configuration::setDateFormat('d/m/Y');
 
         $this->assertNull(DateTimeCoercer::coerce('15/01/2024 garbage'));
+    }
+
+    // ── Relative date strings (PHP native parser behaviour) ──
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function relativeStrings(): array
+    {
+        return [
+            'tomorrow'    => ['tomorrow'],
+            'yesterday'   => ['yesterday'],
+            'next monday' => ['next monday'],
+            'last friday' => ['last friday'],
+            '+2 weeks'    => ['+2 weeks'],
+            'now'         => ['now'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('relativeStrings')]
+    public function it_accepts_relative_date_strings_in_auto_mode(string $input): void
+    {
+        $result = DateTimeCoercer::coerce($input);
+
+        $this->assertInstanceOf(\DateTimeImmutable::class, $result);
+    }
+
+    #[Test]
+    public function it_rejects_relative_date_strings_when_explicit_format_is_configured(): void
+    {
+        Configuration::setDateFormat('Y-m-d');
+
+        $this->assertNull(DateTimeCoercer::coerce('tomorrow'));
+        $this->assertNull(DateTimeCoercer::coerce('yesterday'));
+        $this->assertNull(DateTimeCoercer::coerce('next monday'));
+        $this->assertNull(DateTimeCoercer::coerce('last friday'));
+        $this->assertNull(DateTimeCoercer::coerce('+2 weeks'));
+        $this->assertNull(DateTimeCoercer::coerce('now'));
     }
 }
