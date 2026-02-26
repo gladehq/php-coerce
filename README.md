@@ -5,7 +5,7 @@
 [![PHP Version](https://img.shields.io/badge/php-%5E8.1-blue)](https://www.php.net/)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/gladehq/php-coerce.svg)](https://packagist.org/packages/gladehq/php-coerce)
 [![Total Downloads](https://img.shields.io/packagist/dt/gladehq/php-coerce.svg)](https://packagist.org/packages/gladehq/php-coerce)
-[![Tests](https://img.shields.io/badge/tests-214%20passed-brightgreen)](https://github.com/gladehq/php-coerce/actions)
+[![Tests](https://img.shields.io/badge/tests-221%20passed-brightgreen)](https://github.com/gladehq/php-coerce/actions)
 [![PHPStan Level](https://img.shields.io/badge/PHPStan-level%209-brightgreen)](https://phpstan.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![PSR-12](https://img.shields.io/badge/code%20style-PSR--12-orange)](https://www.php-fig.org/psr/psr-12/)
@@ -323,6 +323,36 @@ Coerce::toDateTime('15/01/2024');            // DateTimeImmutable
 Coerce::toDateTime('15/01/2024 garbage');    // null (strict matching)
 Coerce::toDateTime('2024-01-15');            // null (format mismatch)
 ```
+
+**Auto mode accepts PHP's relative date strings.**
+
+In auto mode, `toDateTime()` delegates to PHP's native `\DateTimeImmutable` constructor, which accepts the full range of formats that `strtotime()` understands. This includes relative expressions:
+
+```php
+Coerce::toDateTime('next monday');    // DateTimeImmutable (next Monday at 00:00:00)
+Coerce::toDateTime('last friday');    // DateTimeImmutable (last Friday at 00:00:00)
+Coerce::toDateTime('tomorrow');       // DateTimeImmutable (tomorrow at 00:00:00)
+Coerce::toDateTime('yesterday');      // DateTimeImmutable (yesterday at 00:00:00)
+Coerce::toDateTime('+2 weeks');       // DateTimeImmutable (14 days from now)
+Coerce::toDateTime('now');            // DateTimeImmutable (current date and time)
+```
+
+This is not a bug. It is PHP's documented behavior, and it is intentionally preserved so that `toDateTime()` in auto mode is as permissive as PHP itself.
+
+However, if your input comes from untrusted sources (user form fields, API payloads, CSV rows) and you expect a concrete date, relative strings passing through silently may be surprising. For example, an API field that should contain a birth date would silently accept `'next monday'` and produce a future date with no error.
+
+The fix is to set an explicit format. When a format is configured, the native fallback is bypassed entirely and only strings that match the format exactly are accepted:
+
+```php
+Coerce::setDateFormat('Y-m-d');
+
+Coerce::toDateTime('2024-01-15');     // DateTimeImmutable
+Coerce::toDateTime('next monday');    // null (does not match Y-m-d)
+Coerce::toDateTime('tomorrow');       // null (does not match Y-m-d)
+Coerce::toDateTime('now');            // null (does not match Y-m-d)
+```
+
+Use `setDateFormat()` whenever you are processing external input that must represent a real, absolute date.
 
 **Fluent:**
 
@@ -690,7 +720,7 @@ vendor/bin/php-cs-fixer fix --dry-run --diff
 vendor/bin/php-cs-fixer fix
 ```
 
-The test suite covers **214 tests** and **306 assertions**, including:
+The test suite covers **221 tests** and **318 assertions**, including:
 
 - All coercion methods with valid, invalid, and boundary inputs
 - Auto-detection logic for US/EU number formats
