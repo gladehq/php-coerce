@@ -93,4 +93,41 @@ final class ConfigurationTest extends TestCase
         $this->assertSame('us', Configuration::getNumberFormat());
         $this->assertSame('auto', Configuration::getDateFormat());
     }
+
+    // ── Float epsilon ──
+
+    #[Test]
+    public function it_has_php_float_epsilon_as_default(): void
+    {
+        $this->assertSame(PHP_FLOAT_EPSILON, Configuration::getFloatEpsilon());
+    }
+
+    #[Test]
+    public function it_sets_float_epsilon_individually(): void
+    {
+        Configuration::setFloatEpsilon(0.001);
+        $this->assertSame(0.001, Configuration::getFloatEpsilon());
+    }
+
+    #[Test]
+    public function it_rejects_zero_float_epsilon(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        Configuration::setFloatEpsilon(0.0);
+    }
+
+    #[Test]
+    public function it_resets_float_epsilon_to_default(): void
+    {
+        Configuration::setFloatEpsilon(0.001);
+        Configuration::reset();
+        $this->assertSame(PHP_FLOAT_EPSILON, Configuration::getFloatEpsilon());
+    }
+
+    #[Test]
+    public function it_configures_float_epsilon_via_array(): void
+    {
+        Configuration::configure(['float_epsilon' => 0.01]);
+        $this->assertSame(0.01, Configuration::getFloatEpsilon());
+    }
 }
