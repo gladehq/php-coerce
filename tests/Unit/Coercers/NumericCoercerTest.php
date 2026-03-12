@@ -242,4 +242,138 @@ final class NumericCoercerTest extends TestCase
         yield 'array' => [[]];
         yield 'object' => [new \stdClass()];
     }
+
+    // ── toBcDecimal ──
+
+    #[Test]
+    public function it_converts_float_to_bc_decimal_with_default_scale(): void
+    {
+        $this->assertSame('3.1400000000', NumericCoercer::toBcDecimal(3.14));
+    }
+
+    #[Test]
+    public function it_converts_large_number_to_bc_decimal(): void
+    {
+        $this->assertSame('100000.00', NumericCoercer::toBcDecimal(1e5, 2));
+    }
+
+    #[Test]
+    public function it_converts_formatted_string_to_bc_decimal(): void
+    {
+        $this->assertSame('1234.5600000000', NumericCoercer::toBcDecimal('1,234.56'));
+    }
+
+    #[Test]
+    public function it_returns_null_for_infinity_in_bc_decimal(): void
+    {
+        $this->assertNull(NumericCoercer::toBcDecimal(INF));
+    }
+
+    #[Test]
+    public function it_returns_null_for_nan_in_bc_decimal(): void
+    {
+        $this->assertNull(NumericCoercer::toBcDecimal(NAN));
+    }
+
+    #[Test]
+    public function it_returns_null_for_non_numeric_string_in_bc_decimal(): void
+    {
+        $this->assertNull(NumericCoercer::toBcDecimal('abc'));
+    }
+
+    #[Test]
+    public function it_throws_for_negative_scale_in_bc_decimal(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        NumericCoercer::toBcDecimal(3.14, -1);
+    }
+
+    // ── toPositiveInt ──
+
+    #[Test]
+    public function it_returns_null_for_zero_in_positive_int(): void
+    {
+        $this->assertNull(NumericCoercer::toPositiveInt(0));
+    }
+
+    #[Test]
+    public function it_returns_null_for_negative_in_positive_int(): void
+    {
+        $this->assertNull(NumericCoercer::toPositiveInt(-1));
+    }
+
+    #[Test]
+    public function it_returns_value_for_positive_int(): void
+    {
+        $this->assertSame(1, NumericCoercer::toPositiveInt(1));
+        $this->assertSame(42, NumericCoercer::toPositiveInt('42'));
+    }
+
+    // ── toUnsignedInt ──
+
+    #[Test]
+    public function it_returns_zero_for_unsigned_int(): void
+    {
+        $this->assertSame(0, NumericCoercer::toUnsignedInt(0));
+    }
+
+    #[Test]
+    public function it_returns_null_for_negative_in_unsigned_int(): void
+    {
+        $this->assertNull(NumericCoercer::toUnsignedInt(-1));
+    }
+
+    // ── toPercent ──
+
+    #[Test]
+    public function it_converts_percent_string_to_ratio(): void
+    {
+        $this->assertEqualsWithDelta(0.5, NumericCoercer::toPercent('50%'), PHP_FLOAT_EPSILON);
+        $this->assertEqualsWithDelta(1.0, NumericCoercer::toPercent('100%'), PHP_FLOAT_EPSILON);
+        $this->assertEqualsWithDelta(-0.5, NumericCoercer::toPercent('-50%'), PHP_FLOAT_EPSILON);
+    }
+
+    #[Test]
+    public function it_converts_large_number_to_percent(): void
+    {
+        $this->assertEqualsWithDelta(0.5, NumericCoercer::toPercent(50), PHP_FLOAT_EPSILON);
+    }
+
+    #[Test]
+    public function it_returns_ratio_value_unchanged_for_percent(): void
+    {
+        $this->assertEqualsWithDelta(0.5, NumericCoercer::toPercent(0.5), PHP_FLOAT_EPSILON);
+    }
+
+    #[Test]
+    public function it_divides_out_of_range_value_for_percent(): void
+    {
+        $this->assertEqualsWithDelta(0.015, NumericCoercer::toPercent(1.5), PHP_FLOAT_EPSILON);
+    }
+
+    #[Test]
+    public function it_returns_null_for_invalid_percent_string(): void
+    {
+        $this->assertNull(NumericCoercer::toPercent('abc%'));
+    }
+
+    // ── toRoundedFloat ──
+
+    #[Test]
+    public function it_rounds_float_to_given_precision(): void
+    {
+        $this->assertSame(3.14, NumericCoercer::toRoundedFloat(3.14159, 2));
+    }
+
+    #[Test]
+    public function it_rounds_string_float_to_given_precision(): void
+    {
+        $this->assertSame(3.142, NumericCoercer::toRoundedFloat('3.14159', 3));
+    }
+
+    #[Test]
+    public function it_returns_null_for_invalid_value_in_rounded_float(): void
+    {
+        $this->assertNull(NumericCoercer::toRoundedFloat('abc', 2));
+    }
 }
