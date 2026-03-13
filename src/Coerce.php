@@ -27,6 +27,7 @@ final class Coerce
      *     date_format?: string,
      *     truthy_values?: list<string>,
      *     falsy_values?: list<string>,
+     *     float_epsilon?: float,
      * } $options
      */
     public static function configure(array $options): void
@@ -85,6 +86,16 @@ final class Coerce
         return BlankDetector::isPresent($value);
     }
 
+    public static function isEmail(mixed $value): bool
+    {
+        return BlankDetector::isEmail($value);
+    }
+
+    public static function isUrl(mixed $value): bool
+    {
+        return BlankDetector::isUrl($value);
+    }
+
     // ── Numeric ──
 
     public static function toInteger(mixed $value): ?int
@@ -95,6 +106,31 @@ final class Coerce
     public static function toFloat(mixed $value): ?float
     {
         return NumericCoercer::toFloat($value);
+    }
+
+    public static function toBcDecimal(mixed $value, int $scale = 10): ?string
+    {
+        return NumericCoercer::toBcDecimal($value, $scale);
+    }
+
+    public static function toPositiveInt(mixed $value): ?int
+    {
+        return NumericCoercer::toPositiveInt($value);
+    }
+
+    public static function toUnsignedInt(mixed $value): ?int
+    {
+        return NumericCoercer::toUnsignedInt($value);
+    }
+
+    public static function toPercent(mixed $value): ?float
+    {
+        return NumericCoercer::toPercent($value);
+    }
+
+    public static function toRoundedFloat(mixed $value, int $precision): ?float
+    {
+        return NumericCoercer::toRoundedFloat($value, $precision);
     }
 
     // ── String ──
@@ -138,6 +174,16 @@ final class Coerce
     public static function toEnum(mixed $value, string $enumClass): ?\BackedEnum
     {
         return EnumCoercer::coerce($value, $enumClass);
+    }
+
+    /**
+     * @param callable(mixed): mixed $fn
+     *
+     * @return array<int|string, mixed>|null
+     */
+    public static function coerceEach(mixed $value, callable $fn): ?array
+    {
+        return (new CoerceValue($value))->coerceEach($fn);
     }
 
     // ── Comparison ──
