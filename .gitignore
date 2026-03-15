@@ -35,7 +35,4 @@ composer.lock
 .env.*.local
 
 # Internal planning docs
-DOCUMENTATION.md
-PLAN.md
-
 /docs/internal/
