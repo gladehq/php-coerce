@@ -37,3 +37,5 @@ composer.lock
 # Internal planning docs
 DOCUMENTATION.md
 PLAN.md
+
+/docs/internal/
