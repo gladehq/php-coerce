@@ -5,7 +5,7 @@
 [![PHP Version](https://img.shields.io/badge/php-%5E8.1-blue)](https://www.php.net/)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/gladehq/php-coerce.svg)](https://packagist.org/packages/gladehq/php-coerce)
 [![Total Downloads](https://img.shields.io/packagist/dt/gladehq/php-coerce.svg)](https://packagist.org/packages/gladehq/php-coerce)
-[![Tests](https://img.shields.io/badge/tests-221%20passed-brightgreen)](https://github.com/gladehq/php-coerce/actions)
+[![Tests](https://img.shields.io/badge/tests-282%20passed-brightgreen)](https://github.com/gladehq/php-coerce/actions)
 [![PHPStan Level](https://img.shields.io/badge/PHPStan-level%209-brightgreen)](https://phpstan.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![PSR-12](https://img.shields.io/badge/code%20style-PSR--12-orange)](https://www.php-fig.org/psr/psr-12/)
@@ -19,13 +19,17 @@ PHP's native type juggling is unpredictable. `(int)"abc"` returns `0`. `empty(0)
 ```php
 use GladeHq\PhpCoerce\Coerce;
 
-Coerce::toInteger('42');           // 42
-Coerce::toInteger('abc');          // null (not 0)
-Coerce::toInteger(42.9);           // null (no silent truncation)
-Coerce::toBoolean('yes');          // true
-Coerce::toFloat('1,234.56');       // 1234.56 (auto-detected US format)
-Coerce::toDateTime('2024-01-15');  // DateTimeImmutable
+Coerce::toInteger('42');               // 42
+Coerce::toInteger('abc');              // null (not 0)
+Coerce::toInteger(42.9);              // null (no silent truncation)
+Coerce::toBoolean('yes');             // true
+Coerce::toFloat('1,234.56');          // 1234.56 (auto-detected US format)
+Coerce::toDateTime('2024-01-15');     // DateTimeImmutable
 Coerce::toEnum('active', Status::class); // Status::Active
+Coerce::equals(0.1 + 0.2, 0.3);      // true (IEEE-754 safe comparison)
+Coerce::toBcDecimal(3.14, 4);         // '3.1400' (financial-safe decimal string)
+Coerce::toPercent('50%');             // 0.5
+Coerce::isEmail('user@example.com'); // true
 ```
 
 ---
@@ -40,17 +44,24 @@ Coerce::toEnum('active', Status::class); // Status::Active
 - [API Reference](#api-reference)
   - [Boolean Coercion](#boolean-coercion)
   - [Integer Coercion](#integer-coercion)
+  - [Positive & Unsigned Integer](#positive--unsigned-integer)
   - [Float Coercion](#float-coercion)
+  - [Rounded Float](#rounded-float)
+  - [Decimal String (BC Math safe)](#decimal-string-bc-math-safe)
+  - [Percent](#percent)
   - [String Coercion](#string-coercion)
   - [Array Coercion](#array-coercion)
+  - [Array Transform](#array-transform)
   - [DateTime Coercion](#datetime-coercion)
   - [Enum Coercion](#enum-coercion)
   - [Comparison](#comparison)
   - [Blank Detection](#blank-detection)
+  - [Format Validation](#format-validation)
 - [Configuration](#configuration)
   - [Number Format](#number-format)
   - [Date Format](#date-format)
   - [Boolean Values](#boolean-values)
+  - [Float Epsilon](#float-epsilon)
   - [Bulk Configuration](#bulk-configuration)
   - [Reset](#reset)
 - [Real-World Examples](#real-world-examples)
@@ -108,10 +119,12 @@ Chain from a single value with `Coerce::from()`. Use `*Or($default)` methods for
 ```php
 use GladeHq\PhpCoerce\Coerce;
 
-$age    = Coerce::from($request->input('age'))->toIntegerOr(0);
-$name   = Coerce::from($input)->toStringOrEmpty();
-$status = Coerce::from($value)->toEnum(Status::class);
-$tags   = Coerce::from($input)->toArrayOr([], ',');
+$age      = Coerce::from($request->input('age'))->toPositiveIntOr(1);
+$name     = Coerce::from($input)->toStringOrEmpty();
+$status   = Coerce::from($value)->toEnum(Status::class);
+$tags     = Coerce::from($input)->toArrayOr([], ',');
+$email    = Coerce::from($input)->toNullIfBlank();
+$discount = Coerce::from($input)->toPercent();   // '20%' → 0.2
 ```
 
 ---
@@ -184,6 +197,34 @@ Coerce::from($value)->toIntegerOr(0);   // int
 
 ---
 
+### Positive & Unsigned Integer
+
+```php
+Coerce::toPositiveInt(mixed $value): ?int   // > 0
+Coerce::toUnsignedInt(mixed $value): ?int   // >= 0
+```
+
+Thin guards built on top of `toInteger()`.
+
+| Input | `toPositiveInt` | `toUnsignedInt` |
+|---|---|---|
+| `1` | `1` | `1` |
+| `0` | `null` | `0` |
+| `-1` | `null` | `null` |
+| `'42'` | `42` | `42` |
+| `'abc'` | `null` | `null` |
+
+**Fluent:**
+
+```php
+Coerce::from($value)->toPositiveInt();          // ?int
+Coerce::from($value)->toPositiveIntOr(1);       // int
+Coerce::from($value)->toUnsignedInt();          // ?int
+Coerce::from($value)->toUnsignedIntOr(0);       // int
+```
+
+---
+
 ### Float Coercion
 
 ```php
@@ -210,6 +251,89 @@ Coerce::toFloat(mixed $value): ?float
 ```php
 Coerce::from($value)->toFloat();         // ?float
 Coerce::from($value)->toFloatOr(0.0);    // float
+```
+
+---
+
+### Rounded Float
+
+```php
+Coerce::toRoundedFloat(mixed $value, int $precision): ?float
+```
+
+Coerces to float then rounds to the requested number of decimal places. Returns `null` if the value cannot be coerced.
+
+```php
+Coerce::toRoundedFloat(3.14159, 2);     // 3.14
+Coerce::toRoundedFloat('3.14159', 3);   // 3.142
+Coerce::toRoundedFloat('abc', 2);       // null
+```
+
+**Fluent:**
+
+```php
+Coerce::from($value)->toRoundedFloat(2);            // ?float
+Coerce::from($value)->toRoundedFloatOr(2, 0.0);     // float
+```
+
+---
+
+### Decimal String (BC Math safe)
+
+```php
+Coerce::toBcDecimal(mixed $value, int $scale = 10): ?string
+```
+
+Returns a fixed-point decimal string suitable for `bcmath` functions or financial display. The result has exactly `$scale` digits after the decimal point. Returns `null` for values that cannot be coerced, `INF`, or `NAN`.
+
+```php
+Coerce::toBcDecimal(3.14);              // '3.1400000000'
+Coerce::toBcDecimal(3.14, 2);          // '3.14'
+Coerce::toBcDecimal('1,234.56', 4);    // '1234.5600'
+Coerce::toBcDecimal(1e5, 2);           // '100000.00'
+Coerce::toBcDecimal(INF);             // null
+Coerce::toBcDecimal('abc');            // null
+```
+
+Throws `\InvalidArgumentException` if `$scale < 0`.
+
+**Fluent:**
+
+```php
+Coerce::from($value)->toBcDecimal();        // ?string (scale 10)
+Coerce::from($value)->toBcDecimal(4);       // ?string (scale 4)
+```
+
+---
+
+### Percent
+
+```php
+Coerce::toPercent(mixed $value): ?float
+```
+
+Normalises a percentage value to a decimal ratio (0–1 range). Two input conventions are supported:
+
+- **Percent string** (`'50%'`): strips the `%` suffix and divides by 100
+- **Numeric value**: if the value is within `[-1, 1]` it is returned as-is (already a ratio); otherwise it is divided by 100
+
+```php
+Coerce::toPercent('50%');     // 0.5
+Coerce::toPercent('100%');    // 1.0
+Coerce::toPercent('-50%');    // -0.5
+Coerce::toPercent(50);        // 0.5   (50 / 100)
+Coerce::toPercent(0.5);       // 0.5   (already a ratio)
+Coerce::toPercent(1.5);       // 0.015 (1.5 / 100)
+Coerce::toPercent('abc%');    // null
+```
+
+> **Note:** An integer `1` is treated as within `[-1, 1]` and returned as `1.0` (100%). If you mean 1%, pass `'1%'`.
+
+**Fluent:**
+
+```php
+Coerce::from($value)->toPercent();            // ?float
+Coerce::from($value)->toPercentOr(0.0);       // float
 ```
 
 ---
@@ -280,6 +404,44 @@ Coerce::toArray('["a","b"]', ',');      // ['a', 'b'] (JSON wins)
 ```php
 Coerce::from($value)->toArray(',');          // ?array
 Coerce::from($value)->toArrayOr([], ',');    // array
+```
+
+---
+
+### Array Transform
+
+```php
+/**
+ * @param callable(mixed): mixed $fn
+ * @return array<int|string, mixed>|null
+ */
+Coerce::coerceEach(mixed $value, callable $fn): ?array
+```
+
+Coerces the value to an array (using the same logic as `toArray()`) then applies `$fn` to every element. Returns `null` if the value cannot be converted to an array. Keys are preserved.
+
+```php
+Coerce::coerceEach('[1,2,3]', fn($v) => Coerce::toInteger($v));
+// [1, 2, 3]
+
+Coerce::coerceEach('a,b,c', fn($v) => strtoupper($v));
+// null — no separator provided, 'a,b,c' wraps to ['a,b,c']
+// Pass separator via toArray first, or use the fluent API:
+
+Coerce::from('a,b,c')->toArray(',');
+// then map manually, or:
+
+Coerce::coerceEach(['a', 'b', 'c'], fn($v) => strtoupper($v));
+// ['A', 'B', 'C']
+
+Coerce::coerceEach(null, fn($v) => $v);
+// null
+```
+
+**Fluent:**
+
+```php
+Coerce::from($value)->coerceEach(fn($v) => Coerce::toInteger($v));  // ?array
 ```
 
 ---
@@ -415,9 +577,9 @@ Coerce::isOneOf(mixed $value, array $values): bool
 
 Semantic equality that respects types. Comparison layers are applied in this priority order:
 
-1. **Same type**: strict `===` comparison
+1. **Same type**: strict `===` for non-floats; epsilon comparison for floats
 2. **One side is native `bool`**: coerce both to boolean and compare
-3. **Both coercible to float**: compare as floats
+3. **Both coercible to float**: epsilon comparison
 4. **Both coercible to string**: compare as strings
 5. **None match**: `false`
 
@@ -430,12 +592,18 @@ Coerce::equals('1', 'true');         // false (neither side is bool)
 Coerce::equals('0', 'false');        // false (neither side is bool)
 Coerce::equals(null, null);          // true  (same type)
 
+// IEEE-754 safe — these all return true
+Coerce::equals(0.1 + 0.2, 0.3);     // true
+Coerce::equals(1/3 * 3, 1.0);       // true
+
 Coerce::isOneOf(42, [1, 42, 100]);   // true
 Coerce::isOneOf('42', [1, 42]);      // true  (cross-type)
 Coerce::isOneOf(99, [1, 42]);        // false
 ```
 
 > The boolean layer **only activates when at least one operand is a native `bool`**. Two strings like `"1"` and `"true"` are never compared as booleans. They fall through to string comparison.
+
+> Float comparisons use a relative epsilon (`|a - b| ≤ ε × max(|a|, |b|, 1)`). The default epsilon is `PHP_FLOAT_EPSILON`. See [Float Epsilon](#float-epsilon) to customise it.
 
 ---
 
@@ -462,8 +630,44 @@ Unlike PHP's `empty()`, the values `0` and `false` are **not** blank. They are v
 **Fluent:**
 
 ```php
-Coerce::from($value)->isBlank();    // bool
-Coerce::from($value)->isPresent();  // bool
+Coerce::from($value)->isBlank();         // bool
+Coerce::from($value)->isPresent();       // bool
+Coerce::from($value)->toNullIfBlank();   // mixed — returns null if blank, original value otherwise
+```
+
+`toNullIfBlank()` is useful for normalising optional form fields before persistence:
+
+```php
+$bio = Coerce::from($request->input('bio'))->toNullIfBlank(); // null or string
+```
+
+---
+
+### Format Validation
+
+```php
+Coerce::isEmail(mixed $value): bool
+Coerce::isUrl(mixed $value): bool
+```
+
+Thin wrappers over PHP's `filter_var`. Non-string values always return `false`.
+
+```php
+Coerce::isEmail('user@example.com');    // true
+Coerce::isEmail('invalid');             // false
+Coerce::isEmail(null);                  // false
+Coerce::isEmail(42);                    // false
+
+Coerce::isUrl('https://example.com');   // true
+Coerce::isUrl('not-a-url');             // false
+Coerce::isUrl(null);                    // false
+```
+
+**Fluent:**
+
+```php
+Coerce::from($value)->isEmail();    // bool
+Coerce::from($value)->isUrl();      // bool
 ```
 
 ---
@@ -528,6 +732,26 @@ Coerce::toBoolean('enabled');     // true
 Coerce::toBoolean('inactive');    // false
 ```
 
+### Float Epsilon
+
+Controls the tolerance used by `equals()` when comparing float values.
+
+```php
+// Default: PHP_FLOAT_EPSILON (~2.2e-16)
+Coerce::equals(0.1 + 0.2, 0.3);     // true
+
+// Widen epsilon for less-precise comparisons
+Configuration::setFloatEpsilon(0.01);
+Coerce::equals(1.0, 1.005);          // true
+Coerce::equals(1.0, 1.02);           // false
+```
+
+The comparison formula is relative, not absolute: `|a - b| ≤ ε × max(|a|, |b|, 1)`. This prevents epsilon from becoming meaninglessly small for large numbers or inappropriately large for numbers near zero.
+
+Throws `\InvalidArgumentException` if epsilon is `<= 0`.
+
+---
+
 ### Bulk Configuration
 
 ```php
@@ -536,6 +760,7 @@ Coerce::configure([
     'date_format'   => 'd/m/Y',
     'truthy_values' => ['true', '1', 'yes', 'on'],
     'falsy_values'  => ['false', '0', 'no', 'off'],
+    'float_epsilon' => 0.0001,
 ]);
 ```
 
@@ -545,6 +770,7 @@ Coerce::configure([
 | `date_format` | Any PHP date format string, or `'auto'` | `'auto'` |
 | `truthy_values` | `list<string>` | `['true', '1', 'yes', 'on']` |
 | `falsy_values` | `list<string>` | `['false', '0', 'no', 'off']` |
+| `float_epsilon` | `float > 0` | `PHP_FLOAT_EPSILON` |
 
 ### Reset
 
@@ -638,6 +864,53 @@ $same = Coerce::toEnum(Status::Active, Status::class); // Status::Active
 $unknown = Coerce::toEnum('deleted', Status::class); // null
 ```
 
+### Financial / Decimal Arithmetic
+
+```php
+// Safe decimal strings for bcmath — no floating-point drift
+$price    = Coerce::toBcDecimal($row['price'], 2);    // '1234.56'
+$tax_rate = Coerce::toPercent($row['tax_rate']);       // 0.2 from '20%' or 20
+
+if ($price !== null && $tax_rate !== null) {
+    $tax = bcmul($price, (string) $tax_rate, 2);       // '246.91'
+}
+```
+
+### Validated User Input
+
+```php
+$email = Coerce::from($request->input('email'))->toNullIfBlank();
+
+if ($email !== null && ! Coerce::isEmail($email)) {
+    throw new ValidationException('Invalid email address.');
+}
+
+$website = Coerce::from($request->input('website'))->toNullIfBlank();
+
+if ($website !== null && ! Coerce::isUrl($website)) {
+    throw new ValidationException('Invalid URL.');
+}
+```
+
+### Batch Array Coercion
+
+```php
+// JSON payload with mixed types — coerce all IDs to integers
+$ids = Coerce::coerceEach($request->input('ids'), fn($v) => Coerce::toInteger($v));
+// null if 'ids' is not array-like, or [1, 2, 3] after coercion
+
+// Filter out nulls after coercion
+$validIds = array_filter($ids ?? [], fn($v) => $v !== null);
+```
+
+### Positive / Unsigned Guards
+
+```php
+$page     = Coerce::from($request->input('page'))->toPositiveIntOr(1);   // min page 1
+$offset   = Coerce::from($request->input('offset'))->toUnsignedIntOr(0); // no negatives
+$perPage  = Coerce::from($request->input('per_page'))->toPositiveIntOr(25);
+```
+
 ---
 
 ## Architecture
@@ -647,19 +920,20 @@ Coerce (static facade + configuration API)
   │
   ├── CoerceValue (fluent wrapper for Coerce::from())
   │
-  ├── Configuration (number_format, date_format, truthy/falsy values)
+  ├── Configuration (number_format, date_format, truthy/falsy values, float_epsilon)
   │
   ├── Coercers/
   │   ├── BooleanCoercer      toBoolean, isTruthy, isFalsy
-  │   ├── NumericCoercer      toInteger, toFloat (US / EU / auto)
+  │   ├── NumericCoercer      toInteger, toFloat, toPositiveInt, toUnsignedInt,
+  │   │                       toPercent, toRoundedFloat, toBcDecimal (US / EU / auto)
   │   ├── StringCoercer       toString, toStringOrEmpty
   │   ├── ArrayCoercer        JSON, separator, Traversable
   │   ├── DateTimeCoercer     timestamps, string parsing, strict format
   │   ├── EnumCoercer         BackedEnum with cross-type coercion
-  │   └── ComparisonCoercer   equals, isOneOf
+  │   └── ComparisonCoercer   equals (IEEE-754 safe), isOneOf
   │
   └── Detectors/
-      └── BlankDetector       isBlank, isPresent
+      └── BlankDetector       isBlank, isPresent, toNullIfBlank, isEmail, isUrl
 ```
 
 All coercers and detectors are `@internal`. The public API surface consists of `Coerce` and `CoerceValue` only. Internal classes may change between minor versions without a semver break.
@@ -698,9 +972,18 @@ All coercers and detectors are `@internal`. The public API surface consists of `
 | `toEnum('x', UnitEnum::class)` | `null` | Unit enums gracefully return `null`, not crash |
 | `equals("1", "true")` | `false` | Boolean layer requires a native `bool` operand |
 | `equals(true, "yes")` | `true` | Native `bool` present. Boolean layer activates. |
+| `equals(0.1 + 0.2, 0.3)` | `true` | IEEE-754 epsilon comparison, not `===` |
 | `toArray("a,b,", ",")` | `["a","b",""]` | Trailing separator produces empty string element |
 | `isBlank(0)` | `false` | Unlike `empty()`, zero is a meaningful value |
 | `isBlank(false)` | `false` | Unlike `empty()`, false is a meaningful value |
+| `toPositiveInt(0)` | `null` | Zero is not positive |
+| `toUnsignedInt(-1)` | `null` | Negative integers are not unsigned |
+| `toPercent(1)` | `1.0` | Integer 1 is within `[-1, 1]`, returned as-is (100%) — use `'1%'` for 1% |
+| `toBcDecimal(INF)` | `null` | Infinity has no decimal representation |
+| `isEmail(42)` | `false` | Non-string values always return `false` |
+| `isUrl(null)` | `false` | Non-string values always return `false` |
+| `toNullIfBlank('')` | `null` | Blank values become null |
+| `toNullIfBlank(0)` | `0` | Non-blank values returned unchanged |
 
 ---
 
@@ -720,14 +1003,17 @@ vendor/bin/php-cs-fixer fix --dry-run --diff
 vendor/bin/php-cs-fixer fix
 ```
 
-The test suite covers **221 tests** and **318 assertions**, including:
+The test suite covers **282 tests** and **410 assertions**, including:
 
 - All coercion methods with valid, invalid, and boundary inputs
 - Auto-detection logic for US/EU number formats
 - DateTime parsing: timestamps, strings, custom formats, edge cases
 - Enum coercion: backed enums, cross-type, unit enum safety
-- Comparison semantics: boolean layer activation rules
-- Configuration mutations and reset
+- IEEE-754 float comparison regression (`equals(0.1 + 0.2, 0.3) === true`)
+- Comparison semantics: boolean layer activation rules, custom epsilon
+- `toBcDecimal`, `toPercent`, `toRoundedFloat`, `toPositiveInt`, `toUnsignedInt`
+- `isEmail`, `isUrl`, `toNullIfBlank`, `coerceEach`
+- Configuration mutations and reset (including `float_epsilon`)
 - Full fluent API coverage with default fallbacks
 
 ---
