@@ -19,6 +19,8 @@ final class Configuration
     /** @var list<string> */
     private const DEFAULT_FALSY_VALUES = ['false', '0', 'no', 'off'];
 
+    private const DEFAULT_FLOAT_EPSILON = PHP_FLOAT_EPSILON;
+
     private static string $numberFormat = self::DEFAULT_NUMBER_FORMAT;
 
     private static string $dateFormat = self::DEFAULT_DATE_FORMAT;
@@ -28,6 +30,9 @@ final class Configuration
 
     /** @var list<string> */
     private static array $falsyValues = self::DEFAULT_FALSY_VALUES;
+
+    /** @var float */
+    private static float $floatEpsilon = self::DEFAULT_FLOAT_EPSILON;
 
     private function __construct()
     {
@@ -39,6 +44,7 @@ final class Configuration
      *     date_format?: string,
      *     truthy_values?: list<string>,
      *     falsy_values?: list<string>,
+     *     float_epsilon?: float,
      * } $options
      */
     public static function configure(array $options): void
@@ -57,6 +63,10 @@ final class Configuration
 
         if (isset($options['falsy_values'])) {
             self::$falsyValues = array_map('strtolower', $options['falsy_values']);
+        }
+
+        if (isset($options['float_epsilon'])) {
+            self::setFloatEpsilon($options['float_epsilon']);
         }
     }
 
@@ -102,11 +112,25 @@ final class Configuration
         return self::$falsyValues;
     }
 
+    public static function setFloatEpsilon(float $epsilon): void
+    {
+        if ($epsilon <= 0.0) {
+            throw new \InvalidArgumentException('Float epsilon must be > 0.');
+        }
+        self::$floatEpsilon = $epsilon;
+    }
+
+    public static function getFloatEpsilon(): float
+    {
+        return self::$floatEpsilon;
+    }
+
     public static function reset(): void
     {
         self::$numberFormat = self::DEFAULT_NUMBER_FORMAT;
         self::$dateFormat = self::DEFAULT_DATE_FORMAT;
         self::$truthyValues = self::DEFAULT_TRUTHY_VALUES;
         self::$falsyValues = self::DEFAULT_FALSY_VALUES;
+        self::$floatEpsilon = self::DEFAULT_FLOAT_EPSILON;
     }
 }

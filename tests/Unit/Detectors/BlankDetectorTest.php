@@ -54,4 +54,50 @@ final class BlankDetectorTest extends TestCase
         yield 'negative zero' => [-0];
         yield 'object' => [new \stdClass()];
     }
+
+    // ── isEmail ──
+
+    #[Test]
+    public function it_validates_a_valid_email(): void
+    {
+        $this->assertTrue(BlankDetector::isEmail('user@example.com'));
+    }
+
+    #[Test]
+    public function it_rejects_an_invalid_email(): void
+    {
+        $this->assertFalse(BlankDetector::isEmail('invalid'));
+    }
+
+    #[Test]
+    public function it_rejects_null_as_email(): void
+    {
+        $this->assertFalse(BlankDetector::isEmail(null));
+    }
+
+    #[Test]
+    public function it_rejects_integer_as_email(): void
+    {
+        $this->assertFalse(BlankDetector::isEmail(42));
+    }
+
+    // ── isUrl ──
+
+    #[Test]
+    public function it_validates_a_valid_url(): void
+    {
+        $this->assertTrue(BlankDetector::isUrl('https://example.com'));
+    }
+
+    #[Test]
+    public function it_rejects_an_invalid_url(): void
+    {
+        $this->assertFalse(BlankDetector::isUrl('not-a-url'));
+    }
+
+    #[Test]
+    public function it_rejects_null_as_url(): void
+    {
+        $this->assertFalse(BlankDetector::isUrl(null));
+    }
 }

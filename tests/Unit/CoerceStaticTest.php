@@ -143,4 +143,75 @@ final class CoerceStaticTest extends TestCase
         $fluent = Coerce::from('42');
         $this->assertSame(42, $fluent->toInteger());
     }
+
+    // ── New numeric delegates ──
+
+    #[Test]
+    public function it_delegates_to_bc_decimal(): void
+    {
+        $this->assertSame('3.1400000000', Coerce::toBcDecimal(3.14));
+        $this->assertNull(Coerce::toBcDecimal('abc'));
+    }
+
+    #[Test]
+    public function it_delegates_to_positive_int(): void
+    {
+        $this->assertSame(5, Coerce::toPositiveInt(5));
+        $this->assertNull(Coerce::toPositiveInt(0));
+        $this->assertNull(Coerce::toPositiveInt(-1));
+    }
+
+    #[Test]
+    public function it_delegates_to_unsigned_int(): void
+    {
+        $this->assertSame(0, Coerce::toUnsignedInt(0));
+        $this->assertNull(Coerce::toUnsignedInt(-1));
+    }
+
+    #[Test]
+    public function it_delegates_to_percent(): void
+    {
+        $this->assertEqualsWithDelta(0.5, Coerce::toPercent('50%'), PHP_FLOAT_EPSILON);
+        $this->assertNull(Coerce::toPercent('abc%'));
+    }
+
+    #[Test]
+    public function it_delegates_to_rounded_float(): void
+    {
+        $this->assertSame(3.14, Coerce::toRoundedFloat(3.14159, 2));
+        $this->assertNull(Coerce::toRoundedFloat('abc', 2));
+    }
+
+    // ── New detection delegates ──
+
+    #[Test]
+    public function it_delegates_is_email(): void
+    {
+        $this->assertTrue(Coerce::isEmail('user@example.com'));
+        $this->assertFalse(Coerce::isEmail('invalid'));
+        $this->assertFalse(Coerce::isEmail(null));
+    }
+
+    #[Test]
+    public function it_delegates_is_url(): void
+    {
+        $this->assertTrue(Coerce::isUrl('https://example.com'));
+        $this->assertFalse(Coerce::isUrl('not-a-url'));
+        $this->assertFalse(Coerce::isUrl(null));
+    }
+
+    // ── coerceEach ──
+
+    #[Test]
+    public function it_coerces_each_array_element(): void
+    {
+        $result = Coerce::coerceEach('[1,2,3]', fn ($v) => Coerce::toInteger($v));
+        $this->assertSame([1, 2, 3], $result);
+    }
+
+    #[Test]
+    public function it_returns_null_for_coerce_each_when_not_array(): void
+    {
+        $this->assertNull(Coerce::coerceEach(null, fn ($v) => $v));
+    }
 }

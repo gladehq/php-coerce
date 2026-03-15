@@ -170,4 +170,120 @@ final class CoerceFluentTest extends TestCase
         $this->assertFalse(Coerce::from(0)->isBlank());
         $this->assertTrue(Coerce::from(0)->isPresent());
     }
+
+    // ── New numeric fluent methods ──
+
+    #[Test]
+    public function to_bc_decimal_returns_nullable(): void
+    {
+        $this->assertSame('3.1400000000', Coerce::from(3.14)->toBcDecimal());
+        $this->assertNull(Coerce::from('abc')->toBcDecimal());
+    }
+
+    #[Test]
+    public function to_positive_int_returns_nullable(): void
+    {
+        $this->assertSame(5, Coerce::from(5)->toPositiveInt());
+        $this->assertNull(Coerce::from(0)->toPositiveInt());
+    }
+
+    #[Test]
+    public function to_positive_int_or_returns_default(): void
+    {
+        $this->assertSame(99, Coerce::from(0)->toPositiveIntOr(99));
+        $this->assertSame(5, Coerce::from(5)->toPositiveIntOr(99));
+    }
+
+    #[Test]
+    public function to_unsigned_int_returns_nullable(): void
+    {
+        $this->assertSame(0, Coerce::from(0)->toUnsignedInt());
+        $this->assertNull(Coerce::from(-1)->toUnsignedInt());
+    }
+
+    #[Test]
+    public function to_unsigned_int_or_returns_default(): void
+    {
+        $this->assertSame(99, Coerce::from(-1)->toUnsignedIntOr(99));
+        $this->assertSame(0, Coerce::from(0)->toUnsignedIntOr(99));
+    }
+
+    #[Test]
+    public function to_percent_returns_nullable(): void
+    {
+        $this->assertEqualsWithDelta(0.5, Coerce::from('50%')->toPercent(), PHP_FLOAT_EPSILON);
+        $this->assertNull(Coerce::from('abc%')->toPercent());
+    }
+
+    #[Test]
+    public function to_percent_or_returns_default(): void
+    {
+        $this->assertEqualsWithDelta(0.0, Coerce::from('abc%')->toPercentOr(0.0), PHP_FLOAT_EPSILON);
+    }
+
+    #[Test]
+    public function to_rounded_float_returns_nullable(): void
+    {
+        $this->assertSame(3.14, Coerce::from(3.14159)->toRoundedFloat(2));
+        $this->assertNull(Coerce::from('abc')->toRoundedFloat(2));
+    }
+
+    #[Test]
+    public function to_rounded_float_or_returns_default(): void
+    {
+        $this->assertSame(0.0, Coerce::from('abc')->toRoundedFloatOr(2, 0.0));
+        $this->assertSame(3.14, Coerce::from(3.14159)->toRoundedFloatOr(2, 0.0));
+    }
+
+    // ── toNullIfBlank ──
+
+    #[Test]
+    public function to_null_if_blank_returns_null_for_blank_values(): void
+    {
+        $this->assertNull(Coerce::from(null)->toNullIfBlank());
+        $this->assertNull(Coerce::from('')->toNullIfBlank());
+        $this->assertNull(Coerce::from('   ')->toNullIfBlank());
+        $this->assertNull(Coerce::from([])->toNullIfBlank());
+    }
+
+    #[Test]
+    public function to_null_if_blank_returns_value_for_present_values(): void
+    {
+        $this->assertSame('hello', Coerce::from('hello')->toNullIfBlank());
+        $this->assertSame(0, Coerce::from(0)->toNullIfBlank());
+        $this->assertSame(false, Coerce::from(false)->toNullIfBlank());
+    }
+
+    // ── isEmail / isUrl fluent ──
+
+    #[Test]
+    public function is_email_fluent(): void
+    {
+        $this->assertTrue(Coerce::from('user@example.com')->isEmail());
+        $this->assertFalse(Coerce::from('invalid')->isEmail());
+        $this->assertFalse(Coerce::from(null)->isEmail());
+    }
+
+    #[Test]
+    public function is_url_fluent(): void
+    {
+        $this->assertTrue(Coerce::from('https://example.com')->isUrl());
+        $this->assertFalse(Coerce::from('not-a-url')->isUrl());
+        $this->assertFalse(Coerce::from(null)->isUrl());
+    }
+
+    // ── coerceEach ──
+
+    #[Test]
+    public function coerce_each_transforms_array_elements(): void
+    {
+        $result = Coerce::from('[1,2,3]')->coerceEach(fn ($v) => Coerce::toInteger($v));
+        $this->assertSame([1, 2, 3], $result);
+    }
+
+    #[Test]
+    public function coerce_each_returns_null_for_non_array(): void
+    {
+        $this->assertNull(Coerce::from(null)->coerceEach(fn ($v) => $v));
+    }
 }

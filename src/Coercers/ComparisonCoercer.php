@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace GladeHq\PhpCoerce\Coercers;
 
+use GladeHq\PhpCoerce\Configuration;
+
 /**
  * @internal
  */
@@ -13,10 +15,21 @@ final class ComparisonCoercer
     {
     }
 
+    private static function floatsAreEqual(float $a, float $b): bool
+    {
+        $epsilon = Configuration::getFloatEpsilon();
+
+        return abs($a - $b) <= $epsilon * max(abs($a), abs($b), 1.0);
+    }
+
     public static function equals(mixed $a, mixed $b): bool
     {
-        // If both are the same type, use strict comparison
+        // If both are the same type, use strict comparison (with epsilon for floats)
         if (gettype($a) === gettype($b)) {
+            if (is_float($a) && is_float($b)) {
+                return self::floatsAreEqual($a, $b);
+            }
+
             return $a === $b;
         }
 
@@ -35,7 +48,7 @@ final class ComparisonCoercer
         $numB = NumericCoercer::toFloat($b);
 
         if ($numA !== null && $numB !== null) {
-            return $numA === $numB;
+            return self::floatsAreEqual($numA, $numB);
         }
 
         // Try string coercion

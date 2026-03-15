@@ -34,4 +34,22 @@ final class BlankDetector
     {
         return ! self::isBlank($value);
     }
+
+    public static function isEmail(mixed $value): bool
+    {
+        if (! is_string($value)) {
+            return false;
+        }
+
+        return (bool) filter_var($value, FILTER_VALIDATE_EMAIL);
+    }
+
+    public static function isUrl(mixed $value): bool
+    {
+        if (! is_string($value)) {
+            return false;
+        }
+
+        return (bool) filter_var($value, FILTER_VALIDATE_URL);
+    }
 }

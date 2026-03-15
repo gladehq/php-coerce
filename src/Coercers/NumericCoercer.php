@@ -91,6 +91,58 @@ final class NumericCoercer
         return null;
     }
 
+    public static function toBcDecimal(mixed $value, int $scale = 10): ?string
+    {
+        if ($scale < 0) {
+            throw new \InvalidArgumentException('Scale must be >= 0.');
+        }
+        $float = self::toFloat($value);
+        if ($float === null || is_infinite($float)) {
+            return null;
+        }
+
+        return number_format($float, $scale, '.', '');
+    }
+
+    public static function toPositiveInt(mixed $value): ?int
+    {
+        $int = self::toInteger($value);
+
+        return ($int !== null && $int > 0) ? $int : null;
+    }
+
+    public static function toUnsignedInt(mixed $value): ?int
+    {
+        $int = self::toInteger($value);
+
+        return ($int !== null && $int >= 0) ? $int : null;
+    }
+
+    public static function toPercent(mixed $value): ?float
+    {
+        if (is_string($value)) {
+            $trimmed = trim($value);
+            if (str_ends_with($trimmed, '%')) {
+                $float = self::toFloat(substr($trimmed, 0, -1));
+
+                return $float !== null ? $float / 100.0 : null;
+            }
+        }
+        $float = self::toFloat($value);
+        if ($float === null) {
+            return null;
+        }
+
+        return ($float >= -1.0 && $float <= 1.0) ? $float : $float / 100.0;
+    }
+
+    public static function toRoundedFloat(mixed $value, int $precision): ?float
+    {
+        $float = self::toFloat($value);
+
+        return $float !== null ? round($float, $precision) : null;
+    }
+
     private static function normalizeNumericString(string $value): ?string
     {
         $value = trim($value);
